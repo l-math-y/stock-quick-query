@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>股票行情速查</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --up: #e54545; --down: #17a673; --flat: #8a8f99;
+    --brand: #1a6fc4; --ink: #1f2430; --muted: #7c8493;
+    --line: #e8ebf0; --bg: #f4f6f9; --card: #ffffff;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; padding-bottom: 60px; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 34px 0 18px; text-align: center; }
+  header h1 { font-size: 23px; font-weight: 700; letter-spacing: .5px; }
+  header p { color: var(--muted); font-size: 13px; margin-top: 6px; }
+
+  .search { position: relative; margin: 8px 0 26px; }
+  .search-row { display: flex; gap: 10px; }
+  .search input { flex: 1; padding: 14px 16px; font-size: 16px; border: 1.5px solid var(--line); border-radius: 12px; outline: none; background: var(--card); transition: border-color .15s; }
+  .search input:focus { border-color: var(--brand); }
+  .search button { padding: 0 26px; font-size: 15px; font-weight: 600; color: #fff; background: var(--brand); border: none; border-radius: 12px; cursor: pointer; }
+  .search button:disabled { opacity: .6; cursor: wait; }
+  .suggest { position: absolute; top: 62px; left: 0; right: 84px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; z-index: 20; box-shadow: 0 8px 28px rgba(20,30,50,.1); }
+  .suggest div { padding: 10px 16px; font-size: 14px; cursor: pointer; display: flex; justify-content: space-between; }
+  .suggest div:hover, .suggest div.on { background: #f0f6ff; }
+  .suggest small { color: var(--muted); }
+  .hot { margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .hot span { display: inline-block; margin: 6px 8px 0 0; padding: 4px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; cursor: pointer; }
+  .hot span:hover { border-color: var(--brand); color: var(--brand); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 16px; padding-left: 10px; border-left: 3px solid var(--brand); }
+
+  .hero { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .hero .name { font-size: 22px; font-weight: 700; }
+  .hero .code { color: var(--muted); font-size: 14px; margin-left: 8px; font-weight: 400; }
+  .price { text-align: right; }
+  .price .now { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .price .chg { font-size: 14px; font-weight: 600; margin-top: 2px; }
+  .meta { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: 13px; color: #555c6a; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta .row { margin: 5px 0; }
+
+  .rets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .ret { text-align: center; background: #fafbfc; border-radius: 10px; padding: 12px 4px; }
+  .ret .k { font-size: 12px; color: var(--muted); }
+  .ret .v { font-size: 17px; font-weight: 700; margin-top: 4px; }
+
+  .sig-top { display: flex; align-items: center; gap: 16px; }
+  .sig-badge { min-width: 96px; text-align: center; padding: 10px 0; border-radius: 10px; font-size: 20px; font-weight: 700; }
+  .sig-score { flex: 1; }
+  .sig-score .lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .bar { height: 10px; background: #eef1f5; border-radius: 8px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 8px; transition: width .5s ease; }
+  .sig-list { margin-top: 14px; font-size: 13px; color: #555c6a; }
+  .sig-list div { padding: 4px 0; border-bottom: 1px solid #f2f4f7; }
+  .sig-list div:last-child { border-bottom: none; }
+  .sig-list em { font-style: normal; float: right; font-weight: 600; }
+
+  .disc { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.7; margin-top: 22px; }
+  .disc b { color: #b8791f; }
+  .err { background: #fff5f5; border: 1px solid #ffd6d6; color: #c0392b; padding: 16px; border-radius: 12px; text-align: center; font-size: 14px; }
+  .loading { text-align: center; color: var(--muted); padding: 40px 0; font-size: 14px; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: r .8s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  footer { text-align: center; font-size: 11px; color: #a6acb6; margin-top: 30px; }
+  @media (max-width: 560px) {
+    .rets { grid-template-columns: repeat(3, 1fr); }
+    .hero .name { font-size: 19px; }
+    .price .now { font-size: 26px; }
+    .search input { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>股票行情速查</h1>
+    <p>输入代码、名称或拼音，实时行情与多周期表现一目了然</p>
+  </header>
+
+  <div class="search">
+    <div class="search-row">
+      <input id="q" type="text" placeholder="例如 600519 / 贵州茅台 / gzmt" autocomplete="off">
+      <button id="btn">查询</button>
+    </div>
+    <div class="suggest" id="sug" style="display:none"></div>
+    <div class="hot">热门：<span data-c="600519">贵州茅台</span><span data-c="000858">五粮液</span><span data-c="300750">宁德时代</span><span data-c="601398">工商银行</span></div>
+  </div>
+
+  <div id="res"><div class="loading">等待查询…</div></div>
+
+  <div class="disc" id="disc" style="display:none">
+    <b>免责声明</b>：本页面为技术演示工具，数据来自公开行情接口，可能存在延迟或偏差。<br>
+    「技术信号评分」由前端按均线、动量、量能等指标机械计算，<b>并非机器学习模型预测，也不构成任何投资建议</b>。据此操作风险自负。
+  </div>
+  <footer>数据：东方财富公开行情接口 · 纯前端实现，无服务器</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const UP = 'var(--up)', DOWN = 'var(--down)', FLAT = 'var(--flat)';
+const fmtPct = v => (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+const colorOf = v => v > 0 ? UP : v < 0 ? DOWN : FLAT;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// JSONP：东财各接口回调参数名不同，由调用方指定
+let cbSeq = 0;
+function jsonp(url, cbParam, timeout = 9000) {
+  return new Promise((resolve, reject) => {
+    const cbName = '__stk_cb_' + (++cbSeq) + '_' + Date.now();
+    const s = document.createElement('script');
+    let done = false;
+    const clean = () => { clearTimeout(t); try { delete window[cbName]; } catch(e) { window[cbName] = undefined; } s.remove(); };
+    const t = setTimeout(() => { if (!done) { done = true; clean(); reject(new Error('请求超时')); } }, timeout);
+    window[cbName] = data => { if (done) return; done = true; clean(); resolve(data); };
+    s.onerror = () => { if (!done) { done = true; clean(); reject(new Error('网络错误')); } };
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + cbParam + '=' + cbName;
+    document.head.appendChild(s);
+  });
+}
+
+function toSecid(code) { return (code[0] === '6' || code[0] === '9') ? '1.' + code : '0.' + code; }
+function toSecucode(code) { return (code[0] === '6' || code[0] === '9') ? code + '.SH' : code + '.SZ'; }
+
+async function suggest(kw) {
+  const url = 'https://searchapi.eastmoney.com/api/suggest/get?input=' + encodeURIComponent(kw) +
+    '&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=8';
+  const d = await jsonp(url, 'cb', 6000);
+  const list = (d && d.QuotationCodeTable && d.QuotationCodeTable.Data) || [];
+  return list.filter(x => x.QuoteID && /^\d\./.test(x.QuoteID)).map(x => ({ code: x.Code, name: x.Name, py: x.PinYin, secid: x.QuoteID }));
+}
+
+async function quote(secid) {
+  const url = 'https://push2.eastmoney.com/api/qt/stock/get?secid=' + secid +
+    '&fields=f43,f57,f58,f59,f60,f169,f170';
+  const d = await jsonp(url, 'cb');
+  if (!d || !d.data || !d.data.f58) throw new Error('未找到该股票，请检查代码');
+  const x = d.data, dec = Math.pow(10, x.f59 || 2);
+  return { name: x.f58, code: x.f57, price: x.f43 / dec, prev: x.f60 / dec, change: x.f169 / 100, pct: x.f170 / 100 };
+}
+
+async function kline(secid, lmt) {
+  const url = 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + secid +
+    '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61' +
+    '&klt=101&fqt=1&end=20500101&lmt=' + lmt;
+  const d = await jsonp(url, 'cb');
+  if (!d || !d.data || !d.data.klines) throw new Error('K线数据获取失败');
+  return d.data.klines.map(line => { const f = line.split(','); return { date: f[0], close: +f[2], vol: +f[5] }; });
+}
+
+async function f10(code) {
+  const url = 'https://datacenter.eastmoney.com/securities/api/data/v1/get?reportName=RPT_F10_BASIC_ORGINFO' +
+    '&columns=SECUCODE%2CSECURITY_NAME_ABBR%2CEM2016%2CLISTING_DATE%2CPROVINCE%2CSECURITY_TYPE' +
+    '&filter=(SECUCODE%3D%22' + toSecucode(code) + '%22)';
+  try {
+    const d = await jsonp(url, 'callback', 6000);
+    const row = d && d.result && d.result.data && d.result.data[0];
+    if (!row) return {};
+    return { industry: row.EM2016 || '', listing: (row.LISTING_DATE || '').slice(0, 10), area: row.PROVINCE || '', type: row.SECURITY_TYPE || '' };
+  } catch (e) { return {}; }
+}
+
+async function boardPerf(industry) {
+  // 行业板块列表：尽力匹配对应细分行业的当日涨幅
+  if (!industry) return null;
+  const url = 'https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=600&po=1&np=1&fltt=2&invt=2&fid=f3' +
+    '&fs=m%3A90%2Bt%3A2&fields=f12,f14,f3';
+  try {
+    const d = await jsonp(url, 'cb', 8000);
+    const arr = (d && d.data && d.data.diff) || [];
+    const parts = industry.split('-').filter(Boolean).reverse();
+    for (const p of parts) {
+      const hit = arr.find(b => b.f14 && (b.f14.indexOf(p) >= 0 || p.indexOf(b.f14) >= 0));
+      if (hit) return { name: hit.f14, pct: +hit.f3 };
+    }
+    return null;
+  } catch (e) { return null; }
+}
+
+function calcReturns(rows) {
+  const n = rows.length, last = rows[n - 1].close;
+  const periods = [['近1周', 5], ['近1月', 22], ['近3月', 66], ['近半年', 132], ['近1年', 252]];
+  return periods.map(([label, days]) => {
+    if (n <= days) return { label, v: null };
+    const base = rows[n - 1 - days].close;
+    return { label, v: (last - base) / base * 100 };
+  });
+}
+
+function avg(a) { return a.reduce((s, x) => s + x, 0) / a.length; }
+function rsi(closes, p) {
+  let up = 0, dn = 0;
+  for (let i = closes.length - p; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) up += d; else dn -= d;
+  }
+  if (dn === 0) return 100;
+  const rs = (up / p) / (dn / p);
+  return 100 - 100 / (1 + rs);
+}
+
+function calcSignal(rows) {
+  const c = rows.map(r => r.close), v = rows.map(r => r.vol), n = c.length, last = c[n - 1];
+  const ma5 = avg(c.slice(-5)), ma20 = avg(c.slice(-20)), ma60 = avg(c.slice(-60));
+  const r5 = (last / c[n - 6] - 1) * 100;
+  const r20 = (last / c[n - 21] - 1) * 100;
+  const vr = avg(v.slice(-5)) / (avg(v.slice(-20)) || 1);
+  const rsi14 = rsi(c, 14);
+  let score = 50;
+  const notes = [];
+  const add = (delta, text) => { score += delta; notes.push({ text, delta }); };
+  add(last > ma5 ? 6 : -6, '收盘价 ' + (last > ma5 ? '高于' : '低于') + ' MA5');
+  add(ma5 > ma20 ? 6 : -6, 'MA5 ' + (ma5 > ma20 ? '上穿' : '下破') + ' MA20');
+  add(ma20 > ma60 ? 8 : -8, 'MA20 ' + (ma20 > ma60 ? '位于' : '低于') + ' MA60（中期趋势）');
+  add(clamp(r5 * 0.8, -12, 12), '近 5 日动量 ' + fmtPct(r5));
+  add(clamp(r20 * 0.4, -10, 10), '近 20 日动量 ' + fmtPct(r20));
+  add(vr > 1.2 ? (r5 >= 0 ? 6 : -6) : (vr < 0.8 ? -2 : 0), '量比 ' + vr.toFixed(2) + '（近 5 日 / 近 20 日）');
+  add(rsi14 > 70 ? -5 : rsi14 < 30 ? 5 : 0, 'RSI(14) = ' + rsi14.toFixed(1));
+  score = clamp(Math.round(score), 0, 100);
+  const label = score >= 62 ? '偏多' : score <= 38 ? '偏空' : '中性';
+  return { score, label, notes };
+}
+
+function retHtml(list) {
+  return list.map(r => {
+    if (r.v === null) return '<div class="ret"><div class="k">' + r.label + '</div><div class="v" style="color:var(--flat)">—</div></div>';
+    return '<div class="ret"><div class="k">' + r.label + '</div><div class="v" style="color:' + colorOf(r.v) + '">' + fmtPct(r.v) + '</div></div>';
+  }).join('');
+}
+
+function sigHtml(s) {
+  const c = s.label === '偏多' ? UP : s.label === '偏空' ? DOWN : FLAT;
+  const notes = s.notes.map(n =>
+    '<div>' + n.text + '<em style="color:' + (n.delta > 0 ? UP : n.delta < 0 ? DOWN : FLAT) + '">' +
+    (n.delta > 0 ? '+' : '') + n.delta + '</em></div>').join('');
+  return '<div class="sig-top">' +
+    '<div class="sig-badge" style="background:' + c + '18;color:' + c + '">' + s.label + '</div>' +
+    '<div class="sig-score"><div class="lab"><span>技术信号评分（0–100）</span><span>' + s.score + '</span></div>' +
+    '<div class="bar"><i style="width:' + s.score + '%;background:' + c + '"></i></div></div></div>' +
+    '<div class="sig-list">' + notes + '</div>';
+}
+
+async function query(code) {
+  code = String(code).trim().replace(/\D/g, '');
+  if (!/^\d{6}$/.test(code)) { $('res').innerHTML = '<div class="err">请输入 6 位股票代码</div>'; return; }
+  $('btn').disabled = true; $('btn').textContent = '查询中';
+  $('disc').style.display = 'none';
+  $('res').innerHTML = '<div class="loading"><span class="spin"></span>正在获取行情与计算…</div>';
+  const secid = toSecid(code);
+  try {
+    const q = await quote(secid);
+    const k = await kline(secid, 300);
+    if (k.length < 25) throw new Error('历史数据不足，无法计算多周期表现');
+
+    const [info, board] = await Promise.all([f10(code), Promise.resolve(null)]);
+    const returns = calcReturns(k);
+    const sig = calcSignal(k);
+    let boardHtml = '';
+    if (info.industry) {
+      const bp = await boardPerf(info.industry);
+      boardHtml = '<div class="row">所属行业：<b>' + info.industry + '</b>' +
+        (bp ? ' ｜ ' + bp.name + ' 今日 <b style="color:' + colorOf(bp.pct) + '">' + fmtPct(bp.pct) + '</b>' : '') + '</div>';
+    }
+    const mainBiz = info.industry ? info.industry.split('-').slice(-1)[0] : '—';
+
+    const pc = colorOf(q.pct);
+    $('res').innerHTML =
+      '<div class="card"><div class="hero">' +
+        '<div><div class="name">' + q.name + '<span class="code">' + q.code + '</span></div></div>' +
+        '<div class="price"><div class="now" style="color:' + pc + '">' + q.price.toFixed(2) + '</div>' +
+        '<div class="chg" style="color:' + pc + '">' + (q.change >= 0 ? '+' : '') + q.change.toFixed(2) + '　' + fmtPct(q.pct) + '</div></div>' +
+      '</div><div class="meta">' +
+        '<div class="row">上市时间：<b>' + (info.listing || '—') + '</b> ｜ 类型：<b>' + (info.type || '—') + '</b> ｜ 地区：<b>' + (info.area || '—') + '</b></div>' +
+        boardHtml +
+        '<div class="row">主营方向：<b>' + mainBiz + '</b> <span style="color:#a6acb6">（按行业分类，仅供参考）</span></div>' +
+      '</div></div>' +
+      '<div class="card"><h2>各周期涨幅</h2><div class="rets">' + retHtml(returns) + '</div></div>' +
+      '<div class="card"><h2>技术信号评分</h2>' + sigHtml(sig) +
+      '<div style="font-size:12px;color:#a6acb6;margin-top:12px">机械指标打分，非模型预测 · 数据截至最近交易日</div></div>';
+    $('disc').style.display = 'block';
+  } catch (e) {
+    $('res').innerHTML = '<div class="err">' + (e.message || '查询失败') + '，请稍后重试或检查网络</div>';
+  } finally {
+    $('btn').disabled = false; $('btn').textContent = '查询';
+  }
+}
+
+let sugTimer = null, sugList = [];
+$('q').addEventListener('input', e => {
+  const kw = e.target.value.trim();
+  clearTimeout(sugTimer);
+  if (!kw) { $('sug').style.display = 'none'; return; }
+  sugTimer = setTimeout(async () => {
+    try {
+      sugList = await suggest(kw);
+      if (!sugList.length) { $('sug').style.display = 'none'; return; }
+      $('sug').innerHTML = sugList.map((x, i) =>
+        '<div data-i="' + i + '"><span>' + x.name + '</span><small>' + x.code + ' · ' + (x.py || '') + '</small></div>').join('');
+      $('sug').style.display = 'block';
+    } catch (e) { $('sug').style.display = 'none'; }
+  }, 260);
+});
+$('sug').addEventListener('click', e => {
+  const d = e.target.closest('div[data-i]'); if (!d) return;
+  const x = sugList[+d.dataset.i];
+  $('q').value = x.code; $('sug').style.display = 'none'; query(x.code);
+});
+document.addEventListener('click', e => { if (!e.target.closest('.search')) $('sug').style.display = 'none'; });
+$('btn').addEventListener('click', () => query($('q').value));
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { $('sug').style.display = 'none'; query($('q').value); } });
+document.querySelectorAll('.hot span').forEach(s => s.addEventListener('click', () => { $('q').value = s.dataset.c; query(s.dataset.c); }));
+query('600519');
+</script>
+</body>
+</html>
