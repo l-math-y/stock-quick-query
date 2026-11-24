@@ -49,6 +49,30 @@
   .ret .k { font-size: 12px; color: var(--muted); }
   .ret .v { font-size: 17px; font-weight: 700; margin-top: 4px; }
 
+  .rank { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 13px; color: #555c6a; }
+  .rank .rk-badge { display: inline-block; background: #fff4e5; color: #b8791f; padding: 2px 10px; border-radius: 6px; font-weight: 600; margin: 0 4px; }
+  .rank .leader { margin-top: 6px; }
+  .rank .leader b { color: var(--ink); }
+
+  .news-sec { margin-bottom: 14px; }
+  .news-sec:last-child { margin-bottom: 0; }
+  .news-sec .sub { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 8px; padding-left: 8px; border-left: 2px solid var(--brand); }
+  .news-item { padding: 8px 0; border-bottom: 1px solid #f2f4f7; }
+  .news-item:last-child { border-bottom: none; }
+  .news-item .nh { display: flex; align-items: center; gap: 6px; }
+  .news-item .nt { color: #333a45; flex: 1; line-height: 1.4; font-size: 13px; }
+  .news-item .nd { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .ntag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #eef4fb; color: var(--brand); white-space: nowrap; }
+  .ntag.t-业绩 { background: #eaf7f0; color: #1a8a5a; }
+  .ntag.t-重大事项 { background: #fff3e6; color: #b8781f; }
+  .ntag.t-风险 { background: #fdecec; color: #c0392b; }
+  .ntag.t-分红 { background: #f3edfb; color: #7a4bb5; }
+  .nkey { margin-top: 5px; padding: 6px 9px; background: #fafbfc; border-left: 2px solid #c9d6e5; border-radius: 0 6px 6px 0; font-size: 12px; color: #555c6a; line-height: 1.5; }
+  .nkey b { color: #b8781f; font-weight: 600; }
+  .news-more { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--brand); text-decoration: none; }
+  .news-more:hover { text-decoration: underline; }
+  .news-empty { font-size: 13px; color: var(--muted); padding: 6px 0; }
+
   .sig-top { display: flex; align-items: center; gap: 16px; }
   .sig-badge { min-width: 96px; text-align: center; padding: 10px 0; border-radius: 10px; font-size: 20px; font-weight: 700; }
   .sig-score { flex: 1; }
@@ -59,6 +83,9 @@
   .sig-list div { padding: 4px 0; border-bottom: 1px solid #f2f4f7; }
   .sig-list div:last-child { border-bottom: none; }
   .sig-list em { font-style: normal; float: right; font-weight: 600; }
+  .tip-icon { display: inline-block; width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 50%; background: #eef1f5; color: #7c8493; font-size: 11px; font-style: normal; cursor: pointer; margin-left: 4px; vertical-align: 1px; }
+  .tip-icon:hover { background: var(--brand); color: #fff; }
+  .tip-bubble { display: block; margin-top: 5px; padding: 7px 10px; background: #f0f6ff; border-radius: 8px; font-size: 12px; color: #555c6a; line-height: 1.5; }
 
   .disc { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.7; margin-top: 22px; }
   .disc b { color: #b8791f; }
@@ -91,13 +118,13 @@
     <div class="hot">热门：<span data-c="600519">贵州茅台</span><span data-c="000858">五粮液</span><span data-c="300750">宁德时代</span><span data-c="601398">工商银行</span></div>
   </div>
 
-  <div id="res"><div class="loading">等待查询…</div></div>
+  <div id="res"><div class="loading">输入股票代码或名称，点击「查询」查看行情</div></div>
 
   <div class="disc" id="disc" style="display:none">
     <b>免责声明</b>：本页面为技术演示工具，数据来自公开行情接口，可能存在延迟或偏差。<br>
     「技术信号评分」由前端按均线、动量、量能等指标机械计算，<b>并非机器学习模型预测，也不构成任何投资建议</b>。据此操作风险自负。
   </div>
-  <footer>数据：东方财富公开行情接口 · 纯前端实现，无服务器</footer>
+  <footer>数据：东方财富公开行情接口 · 纯前端实现，无服务器<br>v1.1</footer>
 </div>
 
 <script>
@@ -106,6 +133,16 @@ const UP = 'var(--up)', DOWN = 'var(--down)', FLAT = 'var(--flat)';
 const fmtPct = v => (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%';
 const colorOf = v => v > 0 ? UP : v < 0 ? DOWN : FLAT;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// 指标说明文案（拟稿，待用户过目后可改）
+const TIPS = {
+  ma: 'MA5/MA20/MA60 分别是最近 5/20/60 个交易日收盘价的平均值，用来观察短、中期趋势方向。均线多头排列通常表示趋势偏强。',
+  mom: '动量 = 最新收盘价相对 N 个交易日前的涨跌幅。数值为正表示近期上涨，为负表示近期下跌。',
+  vol: '量比 = 近 5 日平均成交量 ÷ 近 20 日平均成交量。大于 1 表示近期放量，小于 1 表示缩量。',
+  rsi: 'RSI（相对强弱指标）取值 0–100，用来衡量超买超卖。一般高于 70 视为偏热、低于 30 视为偏冷。',
+  score: '综合评分由均线排列、动量、量比、RSI 等指标机械加权得出，仅反映历史技术面，不预测未来。'
+};
+function tipHtml(key) { return '<span class="tip-icon" data-tip="' + key + '" title="点击查看说明">i</span>'; }
 
 // JSONP：东财各接口回调参数名不同，由调用方指定
 let cbSeq = 0;
@@ -134,13 +171,25 @@ async function suggest(kw) {
   return list.filter(x => x.QuoteID && /^\d\./.test(x.QuoteID)).map(x => ({ code: x.Code, name: x.Name, py: x.PinYin, secid: x.QuoteID }));
 }
 
+function fmtTime(sec) {
+  const d = new Date(Number(sec) * 1000);
+  if (isNaN(d.getTime())) return '—';
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+    p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+
 async function quote(secid) {
   const url = 'https://push2.eastmoney.com/api/qt/stock/get?secid=' + secid +
-    '&fields=f43,f57,f58,f59,f60,f169,f170';
+    '&fields=f43,f57,f58,f59,f60,f169,f170,f86';
   const d = await jsonp(url, 'cb');
   if (!d || !d.data || !d.data.f58) throw new Error('未找到该股票，请检查代码');
   const x = d.data, dec = Math.pow(10, x.f59 || 2);
-  return { name: x.f58, code: x.f57, price: x.f43 / dec, prev: x.f60 / dec, change: x.f169 / 100, pct: x.f170 / 100 };
+  return {
+    name: x.f58, code: x.f57, price: x.f43 / dec, prev: x.f60 / dec,
+    change: x.f169 / 100, pct: x.f170 / 100,
+    quoteTime: x.f86 ? fmtTime(x.f86) : '—', queryTime: fmtTime(Date.now() / 1000)
+  };
 }
 
 async function kline(secid, lmt) {
@@ -181,6 +230,134 @@ async function boardPerf(industry) {
   } catch (e) { return null; }
 }
 
+// 个股 → 所属东财板块（slist 反查，第一个为最细分行业板块）
+async function belongBoard(secid) {
+  const url = 'https://push2.eastmoney.com/api/qt/slist/get?secid=' + secid +
+    '&spt=3&fltt=2&invt=2&fields=f12,f13,f14,f3&pn=1&np=1&pz=100';
+  try {
+    const d = await jsonp(url, 'cb', 8000);
+    const arr = (d && d.data && d.data.diff) || [];
+    return arr.length ? { code: arr[0].f12, name: arr[0].f14, pct: +arr[0].f3 } : null;
+  } catch (e) { return null; }
+}
+
+// 板块内按总市值的排名 + 龙头
+async function industryRank(board, code) {
+  if (!board || !board.code) return null;
+  const url = 'https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=100&po=1&np=1&fltt=2&invt=2&fid=f20' +
+    '&fs=b%3A' + board.code + '&fields=f12,f14,f20';
+  try {
+    const d = await jsonp(url, 'cb', 8000);
+    const data = d && d.data;
+    if (!data || !data.diff || !data.diff.length) return null;
+    const arr = data.diff, total = data.total || arr.length;
+    let rank = -1;
+    for (let i = 0; i < arr.length; i++) { if (arr[i].f12 === code) { rank = i + 1; break; } }
+    const leader = arr[0];
+    return {
+      boardName: board.name, boardPct: board.pct, rank, total,
+      leaderName: leader.f14, leaderCode: leader.f12, isLeader: rank === 1
+    };
+  } catch (e) { return null; }
+}
+
+// 公告类型标签（按标题关键词）
+const NEWS_TAGS = [
+  ['业绩', /业绩|季报|年报|半年报|营业收入|净利润|财务/],
+  ['重大事项', /重大|重组|并购|收购|中标|合同|投资|决议/],
+  ['增减持', /增持|减持|回购/],
+  ['人事', /人事|董事|监事|高级管理|薪酬|辞职|聘任/],
+  ['分红', /分红|派息|分配/],
+  ['风险', /风险|处罚|诉讼|违规|警示|问询/]
+];
+function tagOf(title) {
+  for (const [tag, re] of NEWS_TAGS) { if (re.test(title)) return tag; }
+  return '公告';
+}
+
+// 从公告正文提取影响股价的关键句（规则法，非 AI）
+const IMPACT_WORDS = ['净利润', '营业收入', '同比增长', '同比下降', '亏损', '盈利', '中标', '合同金额',
+  '减持', '增持', '并购', '重组', '回购', '分红', '处罚', '诉讼', '停产', '涨价', '业绩预告', '利润总额'];
+const NOISE_WORDS = ['联系电话', '联系邮箱', '联系方式', '参加方式', '路演中心', '保证本公告', '咨询办法', '证券代码', '证券简称'];
+function extractKeyLines(content) {
+  if (!content) return [];
+  const clean = content.replace(/\s+/g, ' ').trim();
+  const sents = clean.split(/[。；;]/).map(s => s.trim()).filter(Boolean);
+  const scored = [];
+  for (const s of sents) {
+    if (NOISE_WORDS.some(n => s.indexOf(n) >= 0)) continue;
+    const hits = IMPACT_WORDS.filter(k => s.indexOf(k) >= 0).length;
+    const nums = (s.match(/\d+[\d.]*\s*(?:%|亿元|万元|元)/g) || []).length;
+    const sc = hits + nums;
+    if (sc >= 1 && s.length > 8) scored.push({ sc, s });
+  }
+  scored.sort((a, b) => b.sc - a.sc);
+  return scored.slice(0, 2).map(x => x.s.length > 90 ? x.s.slice(0, 90) + '…' : x.s);
+}
+
+async function annContent(artCode) {
+  const url = 'https://np-cnotice-stock.eastmoney.com/api/content/ann' +
+    '?art_code=' + artCode + '&client_source=web&page_index=1';
+  try {
+    const d = await jsonp(url, 'cb', 7000);
+    return (d && d.data && d.data.notice_content) || '';
+  } catch (e) { return ''; }
+}
+
+// 近一月大事（东财公告，滚动 30 天，最多 5 条，含类型标签与关键句）
+async function companyNews(code) {
+  const url = 'https://np-anotice-stock.eastmoney.com/api/security/ann' +
+    '?sr=-1&page_size=10&page_index=1&ann_type=A&client_source=web' +
+    '&stock_list=' + code + '&f_node=0&s_node=0';
+  try {
+    const d = await jsonp(url, 'cb', 8000);
+    const list = (d && d.data && d.data.list) || [];
+    const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
+    const recent = [];
+    for (const x of list) {
+      const raw = (x.display_time || '').slice(0, 19).replace(/-/g, '/');
+      const t = Date.parse(raw);
+      if (isFinite(t) && t >= cutoff) {
+        recent.push({ title: x.title || '', date: (x.display_time || '').slice(0, 10), art: x.art_code });
+      }
+      if (recent.length >= 5) break;
+    }
+    // 并发拉全文并提取关键句；任一失败则该条无关键句，不阻断
+    await Promise.all(recent.map(async n => { n.lines = extractKeyLines(await annContent(n.art)); }));
+    return recent;
+  } catch (e) { return []; }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+}
+
+function newsHtml(news, code) {
+  const guba = 'https://guba.eastmoney.com/list,' + code + ',f.html';
+  let h = '<div class="card"><h2>公司要闻</h2><div class="news-sec"><div class="sub">近一个月大事</div>';
+  if (news && news.length) {
+    h += news.map(n => {
+      const tag = tagOf(n.title);
+      let item = '<div class="news-item"><div class="nh">' +
+        '<span class="ntag t-' + tag + '">' + tag + '</span>' +
+        '<span class="nt">' + esc(n.title) + '</span>' +
+        '<span class="nd">' + esc(n.date) + '</span></div>';
+      if (n.lines && n.lines.length) {
+        item += '<div class="nkey"><b>要点：</b>' + n.lines.map(esc).join('　') + '</div>';
+      }
+      return item + '</div>';
+    }).join('');
+  } else {
+    h += '<div class="news-empty">近 30 天暂无公告</div>';
+  }
+  h += '</div><div class="news-sec"><div class="sub">小道消息</div>' +
+    '<div class="news-empty">股吧讨论请前往查看：</div>' +
+    '<a class="news-more" href="' + guba + '" target="_blank" rel="noopener">去股吧看看 →</a>' +
+    '</div></div>';
+  return h;
+}
+
 function calcReturns(rows) {
   const n = rows.length, last = rows[n - 1].close;
   const periods = [['近1周', 5], ['近1月', 22], ['近3月', 66], ['近半年', 132], ['近1年', 252]];
@@ -212,14 +389,14 @@ function calcSignal(rows) {
   const rsi14 = rsi(c, 14);
   let score = 50;
   const notes = [];
-  const add = (delta, text) => { score += delta; notes.push({ text, delta }); };
-  add(last > ma5 ? 6 : -6, '收盘价 ' + (last > ma5 ? '高于' : '低于') + ' MA5');
-  add(ma5 > ma20 ? 6 : -6, 'MA5 ' + (ma5 > ma20 ? '上穿' : '下破') + ' MA20');
-  add(ma20 > ma60 ? 8 : -8, 'MA20 ' + (ma20 > ma60 ? '位于' : '低于') + ' MA60（中期趋势）');
-  add(clamp(r5 * 0.8, -12, 12), '近 5 日动量 ' + fmtPct(r5));
-  add(clamp(r20 * 0.4, -10, 10), '近 20 日动量 ' + fmtPct(r20));
-  add(vr > 1.2 ? (r5 >= 0 ? 6 : -6) : (vr < 0.8 ? -2 : 0), '量比 ' + vr.toFixed(2) + '（近 5 日 / 近 20 日）');
-  add(rsi14 > 70 ? -5 : rsi14 < 30 ? 5 : 0, 'RSI(14) = ' + rsi14.toFixed(1));
+  const add = (delta, text, tip) => { score += delta; notes.push({ text: text + tipHtml(tip), delta }); };
+  add(last > ma5 ? 6 : -6, '收盘价 ' + (last > ma5 ? '高于' : '低于') + ' MA5', 'ma');
+  add(ma5 > ma20 ? 6 : -6, 'MA5 ' + (ma5 > ma20 ? '上穿' : '下破') + ' MA20', 'ma');
+  add(ma20 > ma60 ? 8 : -8, 'MA20 ' + (ma20 > ma60 ? '位于' : '低于') + ' MA60（中期趋势）', 'ma');
+  add(clamp(r5 * 0.8, -12, 12), '近 5 日动量 ' + fmtPct(r5), 'mom');
+  add(clamp(r20 * 0.4, -10, 10), '近 20 日动量 ' + fmtPct(r20), 'mom');
+  add(vr > 1.2 ? (r5 >= 0 ? 6 : -6) : (vr < 0.8 ? -2 : 0), '量比 ' + vr.toFixed(2) + '（近 5 日 / 近 20 日）', 'vol');
+  add(rsi14 > 70 ? -5 : rsi14 < 30 ? 5 : 0, 'RSI(14) = ' + rsi14.toFixed(1), 'rsi');
   score = clamp(Math.round(score), 0, 100);
   const label = score >= 62 ? '偏多' : score <= 38 ? '偏空' : '中性';
   return { score, label, notes };
@@ -236,13 +413,25 @@ function sigHtml(s) {
   const c = s.label === '偏多' ? UP : s.label === '偏空' ? DOWN : FLAT;
   const notes = s.notes.map(n =>
     '<div>' + n.text + '<em style="color:' + (n.delta > 0 ? UP : n.delta < 0 ? DOWN : FLAT) + '">' +
-    (n.delta > 0 ? '+' : '') + n.delta + '</em></div>').join('');
+    (n.delta > 0 ? '+' : '') + Number(n.delta).toFixed(2) + '</em></div>').join('');
   return '<div class="sig-top">' +
     '<div class="sig-badge" style="background:' + c + '18;color:' + c + '">' + s.label + '</div>' +
-    '<div class="sig-score"><div class="lab"><span>技术信号评分（0–100）</span><span>' + s.score + '</span></div>' +
+    '<div class="sig-score"><div class="lab"><span>技术信号评分（0–100）' + tipHtml('score') + '</span><span>' + s.score + '</span></div>' +
     '<div class="bar"><i style="width:' + s.score + '%;background:' + c + '"></i></div></div></div>' +
     '<div class="sig-list">' + notes + '</div>';
 }
+
+document.addEventListener('click', e => {
+  const icon = e.target.closest('.tip-icon');
+  if (!icon) return;
+  const exist = icon.parentNode.querySelector('.tip-bubble');
+  if (exist) { exist.remove(); return; }
+  document.querySelectorAll('.tip-bubble').forEach(b => b.remove());
+  const bubble = document.createElement('span');
+  bubble.className = 'tip-bubble';
+  bubble.textContent = TIPS[icon.dataset.tip] || '';
+  icon.parentNode.appendChild(bubble);
+});
 
 async function query(code) {
   code = String(code).trim().replace(/\D/g, '');
@@ -256,14 +445,27 @@ async function query(code) {
     const k = await kline(secid, 300);
     if (k.length < 25) throw new Error('历史数据不足，无法计算多周期表现');
 
-    const [info, board] = await Promise.all([f10(code), Promise.resolve(null)]);
+    // 附加数据各自容错，任一失败都不阻断主流程
+    const [info, board, news] = await Promise.all([
+      f10(code), belongBoard(secid), companyNews(code)
+    ]);
+    const rankData = await industryRank(board, code);
     const returns = calcReturns(k);
     const sig = calcSignal(k);
     let boardHtml = '';
-    if (info.industry) {
-      const bp = await boardPerf(info.industry);
-      boardHtml = '<div class="row">所属行业：<b>' + info.industry + '</b>' +
-        (bp ? ' ｜ ' + bp.name + ' 今日 <b style="color:' + colorOf(bp.pct) + '">' + fmtPct(bp.pct) + '</b>' : '') + '</div>';
+    if (info.industry || board) {
+      const bname = board ? board.name : info.industry;
+      const bpct = board ? board.pct : null;
+      boardHtml = '<div class="row">所属行业：<b>' + esc(bname || '—') + '</b>' +
+        (isFinite(bpct) ? ' ｜ 今日 <b style="color:' + colorOf(bpct) + '">' + fmtPct(bpct) + '</b>' : '') + '</div>';
+    }
+    let rankHtml = '';
+    if (rankData && rankData.rank > 0) {
+      rankHtml = '<div class="rank">行业市值排名：' + esc(rankData.boardName) +
+        ' <span class="rk-badge">第 ' + rankData.rank + ' 名 / 共 ' + rankData.total + ' 家</span>' +
+        (rankData.isLeader ? '（行业龙头）' :
+          '<div class="leader">行业龙头：<b>' + esc(rankData.leaderName) + '（' + esc(rankData.leaderCode) + '）</b></div>') +
+        '</div>';
     }
     const mainBiz = info.industry ? info.industry.split('-').slice(-1)[0] : '—';
 
@@ -274,11 +476,14 @@ async function query(code) {
         '<div class="price"><div class="now" style="color:' + pc + '">' + q.price.toFixed(2) + '</div>' +
         '<div class="chg" style="color:' + pc + '">' + (q.change >= 0 ? '+' : '') + q.change.toFixed(2) + '　' + fmtPct(q.pct) + '</div></div>' +
       '</div><div class="meta">' +
+        '<div class="row">行情时间：<b>' + q.quoteTime + '</b> ｜ 查询时间：<b>' + q.queryTime + '</b></div>' +
         '<div class="row">上市时间：<b>' + (info.listing || '—') + '</b> ｜ 类型：<b>' + (info.type || '—') + '</b> ｜ 地区：<b>' + (info.area || '—') + '</b></div>' +
         boardHtml +
         '<div class="row">主营方向：<b>' + mainBiz + '</b> <span style="color:#a6acb6">（按行业分类，仅供参考）</span></div>' +
+        rankHtml +
       '</div></div>' +
       '<div class="card"><h2>各周期涨幅</h2><div class="rets">' + retHtml(returns) + '</div></div>' +
+      newsHtml(news, code) +
       '<div class="card"><h2>技术信号评分</h2>' + sigHtml(sig) +
       '<div style="font-size:12px;color:#a6acb6;margin-top:12px">机械指标打分，非模型预测 · 数据截至最近交易日</div></div>';
     $('disc').style.display = 'block';
@@ -313,7 +518,6 @@ document.addEventListener('click', e => { if (!e.target.closest('.search')) $('s
 $('btn').addEventListener('click', () => query($('q').value));
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { $('sug').style.display = 'none'; query($('q').value); } });
 document.querySelectorAll('.hot span').forEach(s => s.addEventListener('click', () => { $('q').value = s.dataset.c; query(s.dataset.c); }));
-query('600519');
 </script>
 </body>
 </html>
