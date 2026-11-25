@@ -69,6 +69,12 @@
   .ntag.t-分红 { background: #f3edfb; color: #7a4bb5; }
   .nkey { margin-top: 5px; padding: 6px 9px; background: #fafbfc; border-left: 2px solid #c9d6e5; border-radius: 0 6px 6px 0; font-size: 12px; color: #555c6a; line-height: 1.5; }
   .nkey b { color: #b8781f; font-weight: 600; }
+  .iimpact { font-size: 11px; padding: 1px 7px; border-radius: 4px; white-space: nowrap; font-weight: 600; }
+  .iimpact.good { background: #fdecec; color: var(--up); }
+  .iimpact.bad { background: #e8f6ef; color: var(--down); }
+  .iimpact.neutral { background: #eef1f5; color: var(--flat); }
+  .ireason { color: #7c8493; font-size: 12px; margin-left: 4px; }
+  .ai-badge { font-size: 11px; color: var(--brand); font-weight: 400; margin-left: 6px; }
   .news-more { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--brand); text-decoration: none; }
   .news-more:hover { text-decoration: underline; }
   .news-empty { font-size: 13px; color: var(--muted); padding: 6px 0; }
@@ -124,7 +130,7 @@
     <b>免责声明</b>：本页面为技术演示工具，数据来自公开行情接口，可能存在延迟或偏差。<br>
     「技术信号评分」由前端按均线、动量、量能等指标机械计算，<b>并非机器学习模型预测，也不构成任何投资建议</b>。据此操作风险自负。
   </div>
-  <footer>数据：东方财富公开行情接口 · 纯前端实现，无服务器<br>v1.1</footer>
+  <footer>数据：东方财富公开行情接口 · 纯前端实现，无服务器<br>v1.2</footer>
 </div>
 
 <script>
@@ -133,6 +139,9 @@ const UP = 'var(--up)', DOWN = 'var(--down)', FLAT = 'var(--flat)';
 const fmtPct = v => (v > 0 ? '+' : '') + Number(v).toFixed(2) + '%';
 const colorOf = v => v > 0 ? UP : v < 0 ? DOWN : FLAT;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// AI 要闻云函数地址（部署后填入 Cloudflare Worker 的 URL；留空则自动降级为本地规则提取）
+const AI_API = 'https://1541252151-70kkfvnygv.ap-guangzhou.tencentscf.com/';
 
 // 指标说明文案（拟稿，待用户过目后可改）
 const TIPS = {
@@ -333,29 +342,71 @@ function esc(s) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
 
-function newsHtml(news, code) {
-  const guba = 'https://guba.eastmoney.com/list,' + code + ',f.html';
-  let h = '<div class="card"><h2>公司要闻</h2><div class="news-sec"><div class="sub">近一个月大事</div>';
-  if (news && news.length) {
-    h += news.map(n => {
-      const tag = tagOf(n.title);
-      let item = '<div class="news-item"><div class="nh">' +
-        '<span class="ntag t-' + tag + '">' + tag + '</span>' +
-        '<span class="nt">' + esc(n.title) + '</span>' +
-        '<span class="nd">' + esc(n.date) + '</span></div>';
-      if (n.lines && n.lines.length) {
-        item += '<div class="nkey"><b>要点：</b>' + n.lines.map(esc).join('　') + '</div>';
+// AI 要闻：优先请求云函数；未配置地址或失败则降级到规则提取（保证本地独立可用）
+async function aiNews(code) {
+  if (AI_API) {
+    try {
+      const r = await fetch(AI_API + '?code=' + code, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      if (d && (d.companyNews || d.gossip)) {
+        return { ai: true, companyNews: d.companyNews || [], gossip: d.gossip || [], cached: !!d.cached };
       }
-      return item + '</div>';
-    }).join('');
-  } else {
-    h += '<div class="news-empty">近 30 天暂无公告</div>';
+    } catch (e) { /* 云函数不可用 → 降级 */ }
   }
-  h += '</div><div class="news-sec"><div class="sub">小道消息</div>' +
-    '<div class="news-empty">股吧讨论请前往查看：</div>' +
-    '<a class="news-more" href="' + guba + '" target="_blank" rel="noopener">去股吧看看 →</a>' +
-    '</div></div>';
-  return h;
+  const list = await companyNews(code);
+  return { ai: false, news: list };
+}
+
+const IMPACT_CLS = { '利好': 'good', '利空': 'bad', '中性': 'neutral' };
+
+function aiItemHtml(n) {
+  const cls = IMPACT_CLS[n.impact] || 'neutral';
+  return '<div class="news-item"><div class="nh">' +
+    '<span class="iimpact ' + cls + '">' + esc(n.impact || '中性') + '</span>' +
+    '<span class="nt">' + esc(n.summary) + '</span>' +
+    '<span class="nd">' + esc(n.date) + '</span></div>' +
+    (n.reason ? '<div class="ireason">理由：' + esc(n.reason) + '</div>' : '') +
+    '</div>';
+}
+
+function newsHtml(data, code) {
+  const isAI = data && data.ai;
+  let h = '<div class="card"><h2>公司要闻' + (isAI ? '<span class="ai-badge">AI 梳理</span>' : '') + '</h2>';
+
+  if (isAI) {
+    // AI 模式：两类都用「要点 + 影响标签」
+    h += '<div class="news-sec"><div class="sub">近一个月大事</div>';
+    h += data.companyNews.length ? data.companyNews.map(aiItemHtml).join('') : '<div class="news-empty">近 30 天暂无公告</div>';
+    h += '</div><div class="news-sec"><div class="sub">小道消息</div>';
+    h += data.gossip.length
+      ? data.gossip.map(aiItemHtml).join('') + '<div class="news-empty" style="margin-top:6px">以上为市场传闻，非事实，仅供参考</div>'
+      : '<div class="news-empty">近 30 天暂无讨论</div>';
+    h += '</div>';
+  } else {
+    // 降级模式：原有规则提取
+    const news = (data && data.news) || [];
+    h += '<div class="news-sec"><div class="sub">近一个月大事</div>';
+    if (news.length) {
+      h += news.map(n => {
+        const tag = tagOf(n.title);
+        let item = '<div class="news-item"><div class="nh">' +
+          '<span class="ntag t-' + tag + '">' + tag + '</span>' +
+          '<span class="nt">' + esc(n.title) + '</span>' +
+          '<span class="nd">' + esc(n.date) + '</span></div>';
+        if (n.lines && n.lines.length) {
+          item += '<div class="nkey"><b>要点：</b>' + n.lines.map(esc).join('　') + '</div>';
+        }
+        return item + '</div>';
+      }).join('');
+    } else {
+      h += '<div class="news-empty">近 30 天暂无公告</div>';
+    }
+    h += '</div><div class="news-sec"><div class="sub">小道消息</div>' +
+      '<div class="news-empty">暂无整理内容</div>' +
+      '</div>';
+  }
+  return h + '</div>';
 }
 
 function calcReturns(rows) {
@@ -447,7 +498,7 @@ async function query(code) {
 
     // 附加数据各自容错，任一失败都不阻断主流程
     const [info, board, news] = await Promise.all([
-      f10(code), belongBoard(secid), companyNews(code)
+      f10(code), belongBoard(secid), aiNews(code)
     ]);
     const rankData = await industryRank(board, code);
     const returns = calcReturns(k);
