@@ -1,0 +1,26 @@
+{
+  "name": "股票行情速查",
+  "short_name": "股票速查",
+  "description": "输入股票代码快速查询行情、行业排名与 AI 梳理的公司要闻",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#029DA9",
+  "theme_color": "#029DA9",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
